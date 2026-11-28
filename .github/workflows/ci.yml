@@ -4,14 +4,17 @@ on:
   push:
     branches: [main]
   pull_request:
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
       - run: pytest
@@ -19,26 +22,48 @@ jobs:
   docker:
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t shop:${{ github.sha }} .
-      - run: docker run -d -p 8000:8000 shop:${{ github.sha }}
-      - run: curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/health
 
+      - name: Set Docker image name
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/shop:${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
+      - name: Build Docker image
+        run: docker build -t "$IMAGE" .
+
+      - name: Run container
+        run: docker run -d -p 8000:8000 "$IMAGE"
+
+      - name: Test health endpoint
+        run: curl --fail --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8000/health
+
+      - name: Login to GHCR
+        if: github.event_name == 'push'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push Docker image
+        if: github.event_name == 'push'
+        run: docker push "$IMAGE"
 
   build:
     needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
       - run: python build.py
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+
   deploy:
     needs: build
     if: github.event_name == 'push'
