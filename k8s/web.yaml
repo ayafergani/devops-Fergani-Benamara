@@ -14,14 +14,14 @@ spec:
     spec:
       containers:
         - name: web
-          image: ghcr.io/ayafergani/shop:bc31cad
+          image: ghcr.io/ayafergani/shop:7fa05c1
           ports:
             - containerPort: 8000
           env:
             - name: REDIS_HOST
               value: redis
             - name: VERSION
-              value: "bc31cad"
+              value: "7fa05c1"
 ---
 apiVersion: v1
 kind: Service
